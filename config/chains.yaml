@@ -178,11 +178,111 @@
         of cross contamination from our fryers.
       approved: false # no March 2026 PDF for this chain (docs/goal-batch-2026-03.md)
 
+51_FarmhouseInns:
+  chain: Farmhouse Inns
+  allergens: false # nutrition only
+  sources:
+    # One PDF of four menus (AW26): Main (pages 3-24), Breakfast (27), Kids (30-34), No Gluten Containing Main (37-40). Pages 1, 2, 25, 26, 28, 29, 35, 36 are key pages and footers.
+    # Per row: Menu, Menu Cat., Dish Name, then for each of eight nutrients a "Per Serving" figure and a "% Reference Intake" cell (named "-": not kept).
+    # The allergen guide of Farmhouse Inns and Greene King (d4ccac0c...) stays skipped.
+    - pdf: farmhouse_nutritional_information.pdf
+      parser: numeric_table
+      region: UK
+      category: food
+      approved: true
+      pages: [3-24]
+      header: Energy
+      header_section: false # the header block holds the column titles; the section is the printed "Menu Cat." (section_x)
+      category_column: {menu_from: 40, from: 112, to: 156, figures_from: 250} # glues the two-line Menu and Menu Cat. cells to their row: section "Farmhouse Inns - AW26 Core Menu - Starters", as printed
+      section_x: 156 # ...and reads it as the row's section
+      text_values: ['N.A'] # the Kids menu prints N.A in its "% Reference Intake" cells
+      line_gap: 4.5
+      wrapped_names: true
+      wrap_lines: 2.5 # a name of three or four lines is centred on its figures: it runs two lines above and below them
+      wrap_below_lines: 2.5
+      wrap_below: true # a long dish name continues under its figures ("... Please select your choices from the following:")
+      skip_lines: ['re:^Page \d+ '] # the footer carries the page number
+      percent_cells: true # the "% Reference Intake" cells are not nutrition values: columns named "-" are not kept
+      columns: &farmhouse_columns
+        - energykJ_Per Portion
+        - "-"
+        - energykCal_Per Portion
+        - "-"
+        - fat_Per Portion
+        - "-"
+        - saturates_Per Portion
+        - "-"
+        - carbohydrates_Per Portion
+        - "-"
+        - sugars_Per Portion
+        - "-"
+        - protein_Per Portion
+        - "-"
+        - salt_Per Portion
+        - "-"
+    - pdf: farmhouse_nutritional_information.pdf
+      parser: numeric_table
+      region: UK
+      category: food
+      approved: true
+      pages: [27]
+      header: Energy
+      header_section: false # the header block holds the column titles; the section is the printed "Menu Cat." (section_x)
+      category_column: {menu_from: 40, from: 112, to: 156, figures_from: 250} # glues the two-line Menu and Menu Cat. cells to their row: section "Farmhouse Inns - AW26 Core Menu - Starters", as printed
+      section_x: 156 # ...and reads it as the row's section
+      text_values: ['N.A'] # the Kids menu prints N.A in its "% Reference Intake" cells
+      line_gap: 4.5
+      wrapped_names: true
+      wrap_lines: 2.5 # a name of three or four lines is centred on its figures: it runs two lines above and below them
+      wrap_below_lines: 2.5
+      wrap_below: true # a long dish name continues under its figures ("... Please select your choices from the following:")
+      skip_lines: ['re:^Page \d+ '] # the footer carries the page number
+      percent_cells: true # the "% Reference Intake" cells are not nutrition values: columns named "-" are not kept
+      columns: *farmhouse_columns
+    - pdf: farmhouse_nutritional_information.pdf
+      parser: numeric_table
+      region: UK
+      category: food
+      approved: true
+      pages: [30-34]
+      header: Energy
+      header_section: false # the header block holds the column titles; the section is the printed "Menu Cat." (section_x)
+      category_column: {menu_from: 40, from: 112, to: 156, figures_from: 250} # glues the two-line Menu and Menu Cat. cells to their row: section "Farmhouse Inns - AW26 Core Menu - Starters", as printed
+      section_x: 156 # ...and reads it as the row's section
+      text_values: ['N.A'] # the Kids menu prints N.A in its "% Reference Intake" cells
+      line_gap: 4.5
+      wrapped_names: true
+      wrap_lines: 2.5 # a name of three or four lines is centred on its figures: it runs two lines above and below them
+      wrap_below_lines: 2.5
+      wrap_below: true # a long dish name continues under its figures ("... Please select your choices from the following:")
+      skip_lines: ['re:^Page \d+ ', 'Pick & Mix Choices'] # the footer carries the page number; a heading row across the table on page 31 (the rows under it keep their own Menu Cat.)
+      percent_cells: true # the "% Reference Intake" cells are not nutrition values: columns named "-" are not kept
+      columns: *farmhouse_columns
+    - pdf: farmhouse_nutritional_information.pdf
+      parser: numeric_table
+      region: UK
+      category: food
+      approved: true
+      pages: [37-40]
+      header: Energy
+      header_section: false # the header block holds the column titles; the section is the printed "Menu Cat." (section_x)
+      category_column: {menu_from: 40, from: 112, to: 156, figures_from: 250} # glues the two-line Menu and Menu Cat. cells to their row: section "Farmhouse Inns - AW26 Core Menu - Starters", as printed
+      section_x: 156 # ...and reads it as the row's section
+      text_values: ['N.A'] # the Kids menu prints N.A in its "% Reference Intake" cells
+      line_gap: 4.5
+      wrapped_names: true
+      wrap_lines: 2.5 # a name of three or four lines is centred on its figures: it runs two lines above and below them
+      wrap_below_lines: 2.5
+      wrap_below: true # a long dish name continues under its figures ("... Please select your choices from the following:")
+      skip_lines: ['re:^Page \d+ '] # the footer carries the page number
+      percent_cells: true # the "% Reference Intake" cells are not nutrition values: columns named "-" are not kept
+      columns: *farmhouse_columns
+
 52_FiveGuys:
   chain: Five Guys
   allergens: false # the March 2026 batch has nutrition only (docs/goal-batch-2026-03.md)
   sources:
-    - pdf: FGUK_FOH_allergen_ingredient_nutrition_Myprotein_shake_DIGITAL_20260805.pdf
+    - pdf: FGUK_FOH_allergen_ingredient_nutrition_MM_shake_DIGITAL_20261013.pdf
       parser: numeric_table
       region: UK # "UK LOCATIONS ONLY"
       category: food
@@ -190,8 +290,8 @@
       wrapped_names: true
       wrap_lines: 2.5 # the Lettuce Wrap's name sits two lines above its figures
       nameless_rows: true # ...and its figures line has no name of its own
-      max_x: 580 # a rotated document code runs down the right margin
-      pages: ['5-6'] # the March 2026 PDF has the allergen guide (1-2) and ingredients (3-4) before the nutrition guide
+      column_gap: 30 # cells are centred and the page is 2000 pt wide: right edges of a 4-digit and a 1-digit cell differ by 20 pt (columns are 86 pt apart)
+      min_y: 7700 # one page 12030 pt tall: the allergen guide (top), the ingredients (from y 3361) and, from y 7633, the nutrition guide; only the last is read
       # No allergen information in this PDF, so no `markers` and the CSV has no allergen columns.
       # Columns left to right: nine values per serving, then the same nine per 100g.
       columns:
@@ -213,7 +313,7 @@
         - fibre_Per 100g/ml
         - protein_Per 100g/ml
         - salt_Per 100g/ml
-      approved: false # September 2026: the only PDF (FGUK_..._Myprotein_shake_DIGITAL_20260805.pdf) is a one-page allergen and ingredient chart with no nutrition figures
+      approved: true # December 2026: the October 2026 PDF has the nutrition guide on the lower part of its one page (min_y); the September PDF was an allergen chart only
 
 46_Cineworld:
   chain: Cineworld

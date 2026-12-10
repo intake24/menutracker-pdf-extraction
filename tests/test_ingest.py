@@ -28,10 +28,10 @@ def test_identical_pdfs_share_text_sha():
     assert len({text_sha(page_texts(INPUTS / f)) for f in BREAKFAST}) == 1
 
 
-def test_one_pdf_per_source_and_thirty_chains_configured():
+def test_one_pdf_per_source_and_thirty_one_chains_configured():
     chains = load_chains()
     assert set(chains) == {"11_PizzaExpress", "6_Dominos", "58_Vue", "59_Odeon", "26_PapaJohns", "16_Beefeater", "17_Brewersfayre", "21_TableTable", "46_Cineworld", "52_FiveGuys", "35_KrispyKreme", "8_Pizzahut", "47_Coffee1", "7_Starbucks", "45_Brewhouse", "49_CookhousePub", "73_TopGolf", "24_Zizzi", "88_ChickenCottage", "44_Boswell",
-                             "9_Subway", "79_Tortilla", "85_RealGreek", "31_FlamingGrill", "25_Ask", "69_TescoCafe", "66_SohoCoffee", "20_ChefBrewer", "62_Pho", "76_Wasabi"}
+                             "9_Subway", "79_Tortilla", "85_RealGreek", "31_FlamingGrill", "25_Ask", "69_TescoCafe", "66_SohoCoffee", "20_ChefBrewer", "62_Pho", "76_Wasabi", "51_FarmhouseInns"}
     assert all(len(users) == 1 or all("pages" in source for _, source in users)   # one PDF, several page ranges
                for users in sources_by_pdf(chains).values())
 

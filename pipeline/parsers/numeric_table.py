@@ -7,6 +7,9 @@ almost touching (`1232` and `11.1`) where poppler returns one word.
 
 Source options (config/chains.yaml):
   columns        the dictionary column of each numeric column, left to right (required)
+  min_y          drop words above this y (pt), or a {page: y} map: only the lower part of a page is the table (Five Guys, December 2026)
+  category_column  {menu_from, from, to, figures_from}: the two-line Menu and Menu Cat. cells centred on their row; together they become that row's section, "<menu> - <cat>" (give `section_x: to`)
+  percent_cells  a cell printed "14%" is read as 14; name its column "-" (Farmhouse "% Reference Intake" columns)
   header         a word that marks a column-header line, e.g. "Energy". Enables several tables per page, each with
                  its own columns, and takes the section name from the header block (the text left of the columns)
   text_values    words that may stand in a cell ("Portion", "Piece"); allowed only under a column that has no basis
@@ -253,13 +256,15 @@ def parse_pages(pages: list[list[Word]], columns: list[str], header: str | None 
     def extend(words):   # a word starting with "re:" is a pattern, anything else is matched as it stands
         alt = "|".join(w[3:] if w.startswith("re:") else re.escape(w) for w in words)
         return re.compile(NUMBER.pattern + "|^(?:" + alt + ")$") if words else NUMBER
+    skip_exact, skip_re = {x for x in skip_lines if not x.startswith("re:")}, [re.compile(x[3:]) for x in skip_lines if x.startswith("re:")]
+    skipped = lambda text: text in skip_exact or any(r.search(text) for r in skip_re)   # a "re:" entry is a pattern (a footer with the page number)
     number = extend([*text_values, *invalid_values])
     anywhere = extend(invalid_values)   # may stand under a nutrient column: kept as printed and flagged downstream
     rows = []
     titled = ""   # a listed title between two tables, kept for the next table when `header_section` is off
     parent = section = ""   # parent: a page title that persists ("Breakfast (selected restaurants only)")
     for page_no, words in enumerate(pages, start=1):
-        lines = [l for l in _lines(words, line_gap, True) if not _is_ruler(l) and " ".join(w.text for w in l) not in skip_lines]   # skip_lines: description text printed beside a name
+        lines = [l for l in _lines(words, line_gap, True) if not _is_ruler(l) and not skipped(" ".join(w.text for w in l))]   # skip_lines: description text printed beside a name
         if name_below:
             lines = _names_from_below(lines, number)
         if wrap_below:
@@ -378,14 +383,51 @@ def parse_pages(pages: list[list[Word]], columns: list[str], header: str | None 
     return rows
 
 
-def only_pages(pages: list[list[Word]], spec: list | None, max_x: float | dict | None = None, skip_words: list[str] = ()) -> list[list[Word]]:
+def only_pages(pages: list[list[Word]], spec: list | None, max_x: float | dict | None = None, skip_words: list[str] = (),
+               min_y: float | dict | None = None) -> list[list[Word]]:
     """With a `pages` option, every other page is emptied (page numbers stay the PDF's own); `max_x` (a number, or a {page: number} map) drops words that
     start further right (a rotated document code in the margin); `skip_words` drops words with exactly that text (a unit
-    line such as "(g)" repeated inside the cells of one row)."""
+    line such as "(g)" repeated inside the cells of one row; a word starting "re:" is a pattern, e.g. "re:^\\d+%$" for percent cells);
+    `min_y` (a number, or a {page: number} map) drops words that start above that y (pt from the page top): a page that stacks an allergen chart over the nutrition table."""
     keep = set(expand_pages(spec)) if spec else None
     limit = (lambda n: max_x.get(n)) if isinstance(max_x, dict) else (lambda n: max_x)   # `max_x` may map page -> x
-    return [[w for w in p if (limit(n) is None or w.x0 < limit(n)) and w.text not in skip_words] if keep is None or n in keep else []
+    floor = (lambda n: min_y.get(n)) if isinstance(min_y, dict) else (lambda n: min_y)
+    plain, patterns = {w for w in skip_words if not w.startswith("re:")}, [re.compile(w[3:]) for w in skip_words if w.startswith("re:")]
+    return [[w for w in p if (limit(n) is None or w.x0 < limit(n)) and (floor(n) is None or w.y0 >= floor(n))
+             and w.text not in plain and not any(r.search(w.text) for r in patterns)] if keep is None or n in keep else []
             for n, p in enumerate(pages, start=1)]
+
+
+def glue_category_cells(pages: list[list[Word]], spec: dict) -> list[list[Word]]:
+    """`category_column` option {menu_from, from, to, figures_from}: a table whose Menu and Menu Cat. cells wrap over two lines centred on their row. The words of each cell (Menu: `menu_from`
+    to `from`; Menu Cat.: `from` to `to`) are joined, line by line, and the two cells with " - " into one word placed on the nearest figure line (words right of `figures_from` that are
+    numbers), so `section_x: to` reads it as that row's section. Words left of `menu_from` are dropped. A cell further than 12 pt from every figure line stops the run; words above the
+    first figure line (the header) are dropped."""
+    menu_x, lo, hi, fig_x = spec["menu_from"], spec["from"], spec["to"], spec["figures_from"]
+    out = []
+    for page_no, words in enumerate(pages, start=1):
+        ys = sorted({round((w.y0 + w.y1) / 2, 1) for w in words if w.x0 >= fig_x and re.fullmatch(r"\d+(?:\.\d+)?%?|N\.A", w.text)})
+        cells = {}   # figure y -> words of the category cell
+        for w in sorted((w for w in words if menu_x <= w.x0 < hi), key=lambda w: (w.y0, w.x0)):
+            mid = (w.y0 + w.y1) / 2
+            if not ys or mid < ys[0] - 12:
+                continue   # the header line "Menu Cat."
+            y = min(ys, key=lambda v: abs(v - mid))
+            if abs(y - mid) > 12:
+                raise ValueError(f"page {page_no}: the category cell {w.text!r} is not within 12 pt of a line of figures")
+            cells.setdefault(y, []).append(w)
+        kept = [w for w in words if w.x0 >= hi]
+        for y, ws in cells.items():
+            line = next(w for w in kept if w.x0 >= fig_x and abs((w.y0 + w.y1) / 2 - y) < 0.1)
+            text = " - ".join(" ".join(w.text for w in ws if in_cell(w)) for in_cell in (lambda w: w.x0 < lo, lambda w: w.x0 >= lo) if any(in_cell(w) for w in ws))
+            kept.append(Word(lo, line.y0, hi, line.y1, text))
+        out.append(kept)
+    return out
+
+
+def strip_percent_signs(pages: list[list[Word]]) -> list[list[Word]]:
+    """`percent_cells` option: a cell printed "14%" becomes "14". The column is named "-" in `columns` (a "% Reference Intake" column the dictionary has no place for)."""
+    return [[w._replace(text=w.text[:-1]) if re.fullmatch(r"\d+(?:\.\d+)?%", w.text) else w for w in p] for p in pages]
 
 
 def join_less_than(pages: list[list[Word]]) -> list[list[Word]]:
@@ -432,6 +474,10 @@ def join_slash_pairs(pages: list[list[Word]]) -> list[list[Word]]:
 
 def parse(pdf: Path, source: dict) -> list[dict]:
     pages = page_words_fine(pdf, text_flow=source.get("text_flow", False))
+    if source.get("category_column"):
+        pages = glue_category_cells(pages, source["category_column"])
+    if source.get("percent_cells"):
+        pages = strip_percent_signs(pages)
     if source.get("join_less_than"):
         pages = join_less_than(pages)
     if source.get("join_slash_pairs"):
@@ -441,6 +487,6 @@ def parse(pdf: Path, source: dict) -> list[dict]:
 
 
 def _parse(pages: list[list[Word]], source: dict) -> list[dict]:
-    return parse_pages(only_pages(pages, source.get("pages"), source.get("max_x"), source.get("skip_words", ())), source["columns"], source.get("header"),
+    return parse_pages(only_pages(pages, source.get("pages"), source.get("max_x"), source.get("skip_words", ()), source.get("min_y")), source["columns"], source.get("header"),
                        source.get("wrapped_names", False), source.get("titles", ()), source.get("text_values", ()), source.get("furniture", ()), source.get("name_amount", False), source.get("free_sections", False),
                        source.get("invalid_values", ()), source.get("name_below", False), source.get("skip_lines", ()), source.get("wrap_lines", WRAP_LINES), source.get("nameless_rows", False), source.get("section_x"), source.get("wrap_below", False), source.get("line_gap", LINE_GAP), source.get("header_section", True), source.get("name_tail_x"), source.get("wrap_below_lines", WRAP_LINES), source.get("block_section", False))

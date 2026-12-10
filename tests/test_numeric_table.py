@@ -669,3 +669,41 @@ def test_pizza_express_2026_sections_are_the_words_under_the_stack_of_rotated_le
         rows = numeric_table.parse(ROOT / "inputs" / src["pdf"], {**src, "pages": [page]})
         sections[page] = {r["Category"] for r in rows}
     assert sections == {5: {"Sides"}, 6: {"Pizza - Classic"}, 23: {"Piccolo - Pizzas"}}   # page 23 prints the first letter of "Piccolo" as a word of its own
+
+
+def test_only_pages_skip_words_may_be_a_pattern():
+    from pipeline.parsers.numeric_table import only_pages
+    pct, number = Word(10, 0, 20, 5, "14%"), Word(30, 0, 40, 5, "292")
+    assert only_pages([[pct, number]], None, skip_words=[r"re:^\d+%$"]) == [[number]]
+
+
+def test_only_pages_min_y_drops_words_above_it_on_every_page_or_on_a_named_page():
+    from pipeline.parsers.numeric_table import only_pages
+    top, low = Word(10, 50, 20, 58, "Allergen"), Word(10, 700, 20, 708, "Bacon")
+    assert only_pages([[top, low]], None, min_y=600) == [[low]]
+    assert only_pages([[top, low], [top, low]], None, min_y={1: 600}) == [[low], [top, low]]
+
+
+def test_strip_percent_signs_turns_a_percent_cell_into_its_number():
+    from pipeline.parsers.numeric_table import strip_percent_signs
+    pct, plain, name = Word(10, 0, 20, 5, "14%"), Word(30, 0, 40, 5, "292"), Word(50, 0, 60, 5, "50%off")
+    assert [w.text for w in strip_percent_signs([[pct, plain, name]])[0]] == ["14", "292", "50%off"]
+
+
+def test_category_column_glues_a_two_line_cell_centred_on_a_row_into_that_rows_category():
+    from pipeline.parsers.numeric_table import glue_category_cells
+    w = lambda x, y, t: Word(x, y, x + 5 * len(t), y + 6, t)
+    page = [w(60, 100, "Menu"), w(120, 100, "Cat."),                                    # header: above the first figure line
+            w(60, 130, "Farmhouse"), w(120, 126, "Best"), w(120, 133, "Sharing"), w(160, 130, "Garlic"), w(300, 130, "282"),   # menu cell, 2-line cell, name, figure
+            w(120, 156, "Faves"), w(160, 156, "Chips"), w(300, 156, "444")]
+    [out] = glue_category_cells([page], {"menu_from": 50, "from": 112, "to": 156, "figures_from": 250})
+    assert [(x.text, x.y0) for x in out if x.x0 < 156] == [("Farmhouse - Best Sharing", 130), ("Faves", 156)]
+    assert not any(x.text in ("Menu", "Cat.") for x in out)
+    assert [x.text for x in out if x.x0 >= 156] == ["Garlic", "282", "Chips", "444"]
+
+
+def test_skip_lines_may_be_a_pattern_for_a_page_footer_that_carries_the_page_number():
+    opts = dict(header=None)
+    footer = [Word(5, 300, 30, 308, "Page"), Word(200, 300, 205, 308, "21")]
+    rows = parse_pages([line(90, "A", FULL) + line(100, "B", FULL) + line(110, "C", FULL) + footer], COLUMNS, skip_lines=["re:^Page \\d+$"])
+    assert [r["Product_Name"] for r in rows] == ["A", "B", "C"]
